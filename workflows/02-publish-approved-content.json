@@ -1,0 +1,846 @@
+{
+  "name": "2 - Marketing AI - Publish Approved Content",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "18a90610-9087-4c26-9a28-8f2dace97ebc",
+      "name": "Every 30 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        192,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd8149d8-f7c7-43f9-a3cd-d384a3ec4e74",
+              "name": "client_name",
+              "value": "CLIENT NAME",
+              "type": "string"
+            },
+            {
+              "id": "59e7fb1a-07f3-45c6-a2b2-4520dfc52bea",
+              "name": "brand_voice",
+              "value": "Warm, professional, plain-spoken. Short sentences. No hype or jargon.",
+              "type": "string"
+            },
+            {
+              "id": "c1a22ebb-0086-4141-840d-b876aa6b1704",
+              "name": "audience",
+              "value": "Describe the client's ideal customer here",
+              "type": "string"
+            },
+            {
+              "id": "6dcd48b1-9333-4d48-a92c-5121fc557a13",
+              "name": "sender_name",
+              "value": "CLIENT NAME",
+              "type": "string"
+            },
+            {
+              "id": "70519891-89b4-4026-b599-b90e234091c6",
+              "name": "report_email",
+              "value": "owner@example.com",
+              "type": "string"
+            },
+            {
+              "id": "17167e1f-5262-45ca-a994-fa5a2bd1f5c9",
+              "name": "slack_channel",
+              "value": "#marketing",
+              "type": "string"
+            },
+            {
+              "id": "ed7aab56-2966-4e03-a35b-2afcedd50462",
+              "name": "webhook_base_url",
+              "value": "https://YOUR-N8N-DOMAIN/webhook",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "d4e7e10c-38d0-4ac4-8527-5180f85d95a0",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        720
+      ],
+      "notesInFlow": true,
+      "notes": "Edit these values once per client. Every workflow reads them from here."
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Content"
+        },
+        "filterByFormula": "={Status}='Approved'",
+        "options": {}
+      },
+      "id": "fee1f97e-082a-497a-a0ae-47ec14ec2cef",
+      "name": "Approved Content",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        640,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b02efbed-f516-49fd-8f87-7b0d70d461bb",
+                    "leftValue": "={{ $json.Channel }}",
+                    "rightValue": "LinkedIn",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "LinkedIn"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "f03162e1-7ca9-49d2-a6cf-04423b1b1a9f",
+                    "leftValue": "={{ $json.Channel }}",
+                    "rightValue": "Newsletter",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Newsletter"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Manual"
+        }
+      },
+      "id": "4faad52d-7069-4888-95ae-17ef61545b13",
+      "name": "Switch by Channel",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        848,
+        720
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a6919c6d-d6f2-4a92-bce3-82f8768f9ed2",
+      "name": "One Newsletter at a Time",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1088,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Subscribers"
+        },
+        "filterByFormula": "={Subscribed}=TRUE()",
+        "options": {}
+      },
+      "id": "a999cb24-7239-46ee-9cdc-a21a070372d5",
+      "name": "Active Subscribers",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        1312,
+        720
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const nl = $('One Newsletter at a Time').first().json;\nconst cfg = $('Config').first().json;\nconst base = cfg.webhook_base_url.replace(/\\/+$/, '');\nconst subs = $input.all().map(i => ({ email: i.json.Email || i.json.email, id: i.json.id })).filter(x => x.email);\nif (!subs.length) return []; // no active subscribers yet: stop quietly, newsletter stays Approved\nif (subs.length > 400) throw new Error('More than 400 subscribers is too many for one Gmail account in a day. Use a bulk email service instead.');\n\nreturn subs.map(x => ({ json: {\n  to: x.email,\n  subject: nl.Subject,\n  html: nl.Body + `<p style=\"font-size:12px;color:#888\">You are receiving this because you subscribed to ${cfg.client_name}. <a href=\"${base}/unsubscribe?type=sub&id=${x.id}\">Unsubscribe</a></p>`\n} }));"
+      },
+      "id": "d29b264a-c173-442b-986f-7c39a5623769",
+      "name": "Build Recipient Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Config').first().json.sender_name }}"
+        }
+      },
+      "id": "065916c7-4240-4d1c-bc1e-9807e77a7dbe",
+      "name": "Send Newsletter (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1760,
+        720
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "4e4a0507-2874-48ca-a3fb-74a99ff46a69",
+      "name": "Once After Send",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Content"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('One Newsletter at a Time').first().json.id }}",
+            "Status": "Published",
+            "Published At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Channel",
+              "displayName": "Channel",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "LinkedIn",
+                  "value": "LinkedIn"
+                },
+                {
+                  "name": "Newsletter",
+                  "value": "Newsletter"
+                },
+                {
+                  "name": "Caption",
+                  "value": "Caption"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Body",
+              "displayName": "Body",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Campaign",
+              "displayName": "Campaign",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Draft",
+                  "value": "Draft"
+                },
+                {
+                  "name": "Approved",
+                  "value": "Approved"
+                },
+                {
+                  "name": "Published",
+                  "value": "Published"
+                },
+                {
+                  "name": "Ready for Manual Post",
+                  "value": "Ready for Manual Post"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Published At",
+              "displayName": "Published At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Engagement",
+              "displayName": "Engagement",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "65453f6a-b243-43aa-8612-10e7d7b74b5c",
+      "name": "Mark Newsletter Published",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        2192,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Config').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ ':email: Newsletter sent: ' + $('One Newsletter at a Time').first().json.Title + ' to ' + $('Active Subscribers').all().length + ' subscribers' }}",
+        "otherOptions": {}
+      },
+      "id": "fee4f6d7-ae4e-4946-bfc8-684d2cbde053",
+      "name": "Slack: Newsletter Sent",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2416,
+        720
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Content"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.id }}",
+            "Status": "Ready for Manual Post"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true
+            },
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Channel",
+              "displayName": "Channel",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "LinkedIn",
+                  "value": "LinkedIn"
+                },
+                {
+                  "name": "Newsletter",
+                  "value": "Newsletter"
+                },
+                {
+                  "name": "Caption",
+                  "value": "Caption"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Body",
+              "displayName": "Body",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Campaign",
+              "displayName": "Campaign",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Draft",
+                  "value": "Draft"
+                },
+                {
+                  "name": "Approved",
+                  "value": "Approved"
+                },
+                {
+                  "name": "Published",
+                  "value": "Published"
+                },
+                {
+                  "name": "Ready for Manual Post",
+                  "value": "Ready for Manual Post"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Published At",
+              "displayName": "Published At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Engagement",
+              "displayName": "Engagement",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "c88c4b83-383e-44b9-b689-b8e4faa5a636",
+      "name": "Mark Ready for Manual Post",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        1088,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "person": "YOUR_LINKEDIN_PERSON_ID",
+        "text": "={{ $json.Body }}",
+        "additionalFields": {}
+      },
+      "id": "5bb601ec-ff41-4081-96e2-6754739e3c43",
+      "name": "Post to LinkedIn",
+      "type": "n8n-nodes-base.linkedIn",
+      "typeVersion": 1,
+      "position": [
+        944,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Content"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $('Approved Content').item.json.id }}",
+            "Status": "Published",
+            "Published At": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": []
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "050663a5-cab3-4ee5-a250-c90eb389dfb2",
+      "name": "Mark LinkedIn Published",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        1120,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Config').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ ':white_check_mark: Posted to LinkedIn: ' + $('Approved Content').item.json.Title }}",
+        "otherOptions": {}
+      },
+      "id": "852255e6-8e4b-4cf3-ad0d-964c53ddf0bd",
+      "name": "Slack: LinkedIn Published",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1392,
+        288
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every 30 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Approved Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved Content": {
+      "main": [
+        [
+          {
+            "node": "Switch by Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch by Channel": {
+      "main": [
+        [],
+        [
+          {
+            "node": "One Newsletter at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Ready for Manual Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Newsletter at a Time": {
+      "main": [
+        [
+          {
+            "node": "Active Subscribers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Active Subscribers": {
+      "main": [
+        [
+          {
+            "node": "Build Recipient Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Recipient Emails": {
+      "main": [
+        [
+          {
+            "node": "Send Newsletter (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Newsletter (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Once After Send",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Once After Send": {
+      "main": [
+        [
+          {
+            "node": "Mark Newsletter Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Newsletter Published": {
+      "main": [
+        [
+          {
+            "node": "Slack: Newsletter Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to LinkedIn": {
+      "main": [
+        [
+          {
+            "node": "Mark LinkedIn Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark LinkedIn Published": {
+      "main": [
+        [
+          {
+            "node": "Slack: LinkedIn Published",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

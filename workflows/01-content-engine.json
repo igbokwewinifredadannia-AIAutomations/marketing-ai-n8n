@@ -1,0 +1,399 @@
+{
+  "name": "1 - Marketing AI - Content Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "authentication": "airtableTokenApi",
+        "baseId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "tableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Briefs"
+        },
+        "triggerField": "Created",
+        "additionalFields": {}
+      },
+      "id": "f1a66f5f-a2af-4604-b8ec-b8f1ad630ff8",
+      "name": "Brief Trigger",
+      "type": "n8n-nodes-base.airtableTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "notes": "Fires when a new row is added to the Briefs table (needs a 'Created' Created-time field)."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6678ff6e-e5fe-4ff2-8e2c-bc6c9525151a",
+              "name": "client_name",
+              "value": "CLIENT NAME",
+              "type": "string"
+            },
+            {
+              "id": "06065a0a-7409-4521-a317-bf8cbe4140c4",
+              "name": "brand_voice",
+              "value": "Warm, professional, plain-spoken. Short sentences. No hype or jargon.",
+              "type": "string"
+            },
+            {
+              "id": "1881d2ce-8944-49b9-b332-18062032310c",
+              "name": "audience",
+              "value": "Describe the client's ideal customer here",
+              "type": "string"
+            },
+            {
+              "id": "0d849725-0d1d-4213-b5cb-0e6268c11047",
+              "name": "from_email",
+              "value": "Client Name <hello@example.com>",
+              "type": "string"
+            },
+            {
+              "id": "e3b06073-e879-4a0a-8971-0a8851a65bee",
+              "name": "report_email",
+              "value": "owner@example.com",
+              "type": "string"
+            },
+            {
+              "id": "7dedaa79-7831-478b-a693-1ab2a58381c8",
+              "name": "slack_channel",
+              "value": "#marketing",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "4892da1b-561e-4f2f-8c68-400af1a7daad",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        224,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Edit these values once per client. Every workflow reads them from here."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "groqApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const b = $('Brief Trigger').item.json; const f = b.fields || b; const c = $('Config').item.json;\n  const system = `You are a senior marketing copywriter for ${c.client_name}. Brand voice: ${c.brand_voice}. Target audience: ${c.audience}. Return ONLY valid JSON with this exact shape: {\"linkedin_posts\": [string, string, string], \"newsletter\": {\"subject\": string, \"html\": string}, \"captions\": [string, string, string]}. LinkedIn posts: 80-150 words, strong first line, one clear call to action, max 3 hashtags. Newsletter html: simple semantic HTML (p, h2, a, ul), 150-250 words, one call to action. Captions: under 40 words each with 1-2 emojis. Never invent statistics, testimonials or claims that are not in the brief.`;\n  const user = `Campaign: ${f['Campaign Name'] || ''}\\nOffer: ${f['Offer'] || ''}\\nAudience: ${f['Audience'] || ''}\\nGoal: ${f['Goal'] || ''}\\nTone notes: ${f['Tone'] || ''}\\nCall-to-action link: ${f['CTA Link'] || ''}`;\n  return JSON.stringify({ model: 'openai/gpt-oss-20b', temperature: 0.7, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] });\n})() }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "eda46799-b392-4d01-9616-2b6a0212b964",
+      "name": "Generate Content (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const content = $input.first().json.choices[0].message.content;\nlet d;\ntry { d = JSON.parse(content); }\ncatch (e) { throw new Error('Groq returned invalid JSON: ' + content.slice(0, 200)); }\n\nconst brief = $('Brief Trigger').first().json;\nconst f = brief.fields || brief;\nconst name = f['Campaign Name'] || f['Offer'] || 'Campaign';\nconst out = [];\n\n(d.linkedin_posts || []).forEach((p, i) =>\n  out.push({ json: { Title: `${name} - LinkedIn ${i + 1}`, Channel: 'LinkedIn', Subject: '', Body: p, Status: 'Draft', Campaign: name } }));\n\nif (d.newsletter && d.newsletter.html)\n  out.push({ json: { Title: `${name} - Newsletter`, Channel: 'Newsletter', Subject: d.newsletter.subject || name, Body: d.newsletter.html, Status: 'Draft', Campaign: name } });\n\n(d.captions || []).forEach((p, i) =>\n  out.push({ json: { Title: `${name} - Caption ${i + 1}`, Channel: 'Caption', Subject: '', Body: p, Status: 'Draft', Campaign: name } }));\n\nif (!out.length) throw new Error('No content parsed from Groq response');\nreturn out;"
+      },
+      "id": "78faf566-062d-46e5-b02b-0ea73b804dc6",
+      "name": "Parse Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Content"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Title": "={{ $json.Title }}",
+            "Channel": "={{ $json.Channel }}",
+            "Subject": "={{ $json.Subject }}",
+            "Body": "={{ $json.Body }}",
+            "Status": "={{ $json.Status }}",
+            "Campaign": "={{ $json.Campaign }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Title",
+              "displayName": "Title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Channel",
+              "displayName": "Channel",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "LinkedIn",
+                  "value": "LinkedIn"
+                },
+                {
+                  "name": "Newsletter",
+                  "value": "Newsletter"
+                },
+                {
+                  "name": "Caption",
+                  "value": "Caption"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Subject",
+              "displayName": "Subject",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Body",
+              "displayName": "Body",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Campaign",
+              "displayName": "Campaign",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Draft",
+                  "value": "Draft"
+                },
+                {
+                  "name": "Approved",
+                  "value": "Approved"
+                },
+                {
+                  "name": "Published",
+                  "value": "Published"
+                },
+                {
+                  "name": "Ready for Manual Post",
+                  "value": "Ready for Manual Post"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Published At",
+              "displayName": "Published At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Engagement",
+              "displayName": "Engagement",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "96c4b77f-4984-444f-8441-97e52c293512",
+      "name": "Save Drafts to Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "5ee77080-b3ac-4d69-ad1d-cd3beb47cf2e",
+      "name": "One Alert Only",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Config').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ ':memo: *' + $('Parse Content').first().json.Campaign + '*: ' + $('Parse Content').all().length + ' new drafts are ready for review. Open the Content table in Airtable and set Status to Approved to publish.' }}",
+        "otherOptions": {}
+      },
+      "id": "da342d99-9154-4f51-859c-dfdd1a6a6544",
+      "name": "Slack: Drafts Ready",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1328,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Brief Trigger": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Generate Content (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Content (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Parse Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Content": {
+      "main": [
+        [
+          {
+            "node": "Save Drafts to Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Drafts to Airtable": {
+      "main": [
+        [
+          {
+            "node": "One Alert Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Alert Only": {
+      "main": [
+        [
+          {
+            "node": "Slack: Drafts Ready",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

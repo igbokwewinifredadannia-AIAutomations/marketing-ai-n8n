@@ -1,0 +1,323 @@
+{
+  "name": "4 - Marketing AI - Weekly Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "a293dc4c-5fb9-4a89-a2ed-3b70458df3c4",
+      "name": "Monday 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        1968,
+        208
+      ],
+      "notes": "Set the workflow timezone in Settings to the client's timezone."
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "76ab3df4-5d19-4207-a87a-2e55997cd324",
+              "name": "client_name",
+              "value": "CLIENT NAME",
+              "type": "string"
+            },
+            {
+              "id": "c338a133-cb35-474d-aa3d-aa65b40078cd",
+              "name": "brand_voice",
+              "value": "Warm, professional, plain-spoken. Short sentences. No hype or jargon.",
+              "type": "string"
+            },
+            {
+              "id": "33c8fd3d-c704-454c-a374-0f31e7d75791",
+              "name": "audience",
+              "value": "Describe the client's ideal customer here",
+              "type": "string"
+            },
+            {
+              "id": "4b254d64-0de4-497b-993f-03b17997cd20",
+              "name": "sender_name",
+              "value": "CLIENT NAME",
+              "type": "string"
+            },
+            {
+              "id": "9d82fdc8-f0b1-4cc4-b7c1-3311078eeec5",
+              "name": "report_email",
+              "value": "owner@example.com",
+              "type": "string"
+            },
+            {
+              "id": "4679b89f-ef7c-4b3b-be01-2512297d37f9",
+              "name": "slack_channel",
+              "value": "#marketing",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "f0f26ecd-e0be-42a0-a738-62c816975a88",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2192,
+        208
+      ],
+      "notesInFlow": true,
+      "notes": "Edit these values once per client. Every workflow reads them from here."
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Content"
+        },
+        "filterByFormula": "=AND({Status}='Published', IS_AFTER({Published At}, DATEADD(TODAY(), -7, 'days')))",
+        "options": {}
+      },
+      "id": "4f9a4910-6af0-41cf-a6e2-f0ace765be3b",
+      "name": "Content Published (7d)",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        2416,
+        208
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_AIRTABLE_BASE_ID"
+        },
+        "table": {
+          "__rl": true,
+          "mode": "id",
+          "value": "Leads"
+        },
+        "filterByFormula": "=IS_AFTER({Created}, DATEADD(TODAY(), -7, 'days'))",
+        "options": {}
+      },
+      "id": "b97d99df-daf0-484e-9db5-0d7ab6e20eb2",
+      "name": "New Leads (7d)",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.1,
+      "position": [
+        2624,
+        208
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const content = $('Content Published (7d)').all().map(i => i.json).filter(j => j.id);\nconst leads = $('New Leads (7d)').all().map(i => i.json).filter(j => j.id);\n\nconst byChannel = {};\nlet engagement = 0;\nfor (const c of content) {\n  byChannel[c.Channel] = (byChannel[c.Channel] || 0) + 1;\n  engagement += Number(c.Engagement || 0);\n}\nconst byStatus = {};\nfor (const l of leads) byStatus[l.Status] = (byStatus[l.Status] || 0) + 1;\n\nconst topPost = content.slice().sort((a, b) => Number(b.Engagement || 0) - Number(a.Engagement || 0))[0];\n\nreturn [{ json: {\n  published_total: content.length, published_by_channel: byChannel,\n  total_engagement: engagement,\n  top_post: topPost ? { title: topPost.Title, engagement: Number(topPost.Engagement || 0), preview: String(topPost.Body || '').slice(0, 200) } : null,\n  new_leads: leads.length, leads_by_status: byStatus,\n  lead_interests: leads.map(l => l.Interest).filter(Boolean).slice(0, 20)\n} }];"
+      },
+      "id": "00901c71-56b8-427c-a327-e021583af47d",
+      "name": "Aggregate Numbers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2848,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (() => {\n  const c = $('Config').item.json; const s = $json;\n  const system = `You are a marketing analyst writing a short weekly report for the owner of ${c.client_name}. Write plain, friendly HTML using only <h2>, <p>, <ul>, <li>, <strong>. Sections: What happened this week, What worked, What to do next week (3 concrete content ideas based on lead interests). Use ONLY the numbers provided. If a number is zero or missing, say so honestly instead of guessing. Under 250 words. Return JSON: {\"subject\": string, \"html\": string}.`;\n  return JSON.stringify({ model: 'openai/gpt-oss-20b', temperature: 0.4, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: JSON.stringify(s) }] });\n})() }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "0a2708fa-e105-46ed-bbfc-7a00661c37d4",
+      "name": "Summarize Week (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3072,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const content = $input.first().json.choices[0].message.content;\nlet d;\ntry { d = JSON.parse(content); }\ncatch (e) { throw new Error('Groq returned invalid JSON: ' + content.slice(0, 200)); }\nreturn [{ json: { subject: d.subject || 'Your weekly marketing report', html: d.html } }];"
+      },
+      "id": "a8fbef38-6c78-4761-9c64-466031087b52",
+      "name": "Parse Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3296,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Config').first().json.report_email }}",
+        "subject": "={{ $json.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Config').first().json.sender_name }}"
+        }
+      },
+      "id": "73059bf9-8b41-42c8-a105-ab363230914d",
+      "name": "Email Report (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3504,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Config').first().json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "={{ ':bar_chart: *Weekly snapshot*: ' + $('Aggregate Numbers').first().json.published_total + ' pieces published, ' + $('Aggregate Numbers').first().json.new_leads + ' new leads, ' + $('Aggregate Numbers').first().json.total_engagement + ' total engagement. Full report emailed to ' + $('Config').first().json.report_email + '.' }}",
+        "otherOptions": {}
+      },
+      "id": "93599efb-174b-4c10-b84a-e2715c8b6b8d",
+      "name": "Slack: Weekly Snapshot",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3728,
+        208
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Monday 8am": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Content Published (7d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content Published (7d)": {
+      "main": [
+        [
+          {
+            "node": "New Leads (7d)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Leads (7d)": {
+      "main": [
+        [
+          {
+            "node": "Aggregate Numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Numbers": {
+      "main": [
+        [
+          {
+            "node": "Summarize Week (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Week (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Parse Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Report": {
+      "main": [
+        [
+          {
+            "node": "Email Report (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Report (Gmail)": {
+      "main": [
+        [
+          {
+            "node": "Slack: Weekly Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}
