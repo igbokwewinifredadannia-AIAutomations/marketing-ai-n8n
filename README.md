@@ -2,7 +2,7 @@
 
 Four connected n8n workflows that take a campaign brief to drafted content, send approved newsletters, follow up new leads and report on the week. A person approves every piece of campaign content before it goes out.
 
-Built by **Igbokwe Winifred Adannia**, AI Automation Specialist, [iworkRemote Digitals](#author).
+Built by **Igbokwe Winifred Adannia**, AI Automation Specialist
 
 **Stack:** n8n · Airtable · Groq API · Gmail · Slack · webhooks · JavaScript
 
